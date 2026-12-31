@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.3.0")
+        self.assertEqual(manifest["version"], "1.4.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -112,6 +112,37 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("loadMedication", common)
         self.assertIn("loadVitalValues", common)
         self.assertIn("medicalhistory-updated", common)
+
+    def test_diagrams_card_datetime_axis_and_time_filter(self) -> None:
+        diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pointTimestamp", diagrams)
+        self.assertIn("timeRangeToDates", diagrams)
+        self.assertIn("filter-timerange", diagrams)
+        self.assertIn("filter_time_today", diagrams)
+        self.assertIn("filter_time_24h", diagrams)
+        self.assertIn("filter_time_7d", diagrams)
+        self.assertIn("filter_time_1month", diagrams)
+        self.assertIn("filter_time_all", diagrams)
+        self.assertNotIn("filter-date-from", diagrams)
+        self.assertNotIn("filter-date-to", diagrams)
+
+    def test_common_js_time_range_helper(self) -> None:
+        common = (INTEGRATION / "www" / "medicalhistory-common.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function timeRangeToDates", common)
+        self.assertIn('"today"', common)
+        self.assertIn('"24h"', common)
+        self.assertIn('"7d"', common)
+        self.assertIn('"1month"', common)
+        self.assertIn('"all"', common)
+
+    def test_readme_has_no_testing_instructions(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("unittest", readme)
+        self.assertNotIn("## Entwicklung", readme)
 
     def test_diagrams_card_has_all_metrics(self) -> None:
         diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(

@@ -9,6 +9,7 @@ import {
   t,
   personDisplayLabel,
   visiblePersons,
+  timeRangeToDates,
 } from "./medicalhistory-common.js";
 
 const palette = ["#03a9f4", "#4caf50", "#ff9800", "#9c27b0", "#e91e63", "#00bcd4"];
@@ -36,6 +37,14 @@ const metricDefinitions = [
   { key: "blood_pressure_diastolic", labelKey: "chart_blood_pressure", unit: "mmHg", suffix: " (diastolisch)" },
 ];
 
+const timeFilterOptions = [
+  { value: "today", labelKey: "filter_time_today" },
+  { value: "24h", labelKey: "filter_time_24h" },
+  { value: "7d", labelKey: "filter_time_7d" },
+  { value: "1month", labelKey: "filter_time_1month" },
+  { value: "all", labelKey: "filter_time_all" },
+];
+
 function parseBloodPressure(value) {
   if (typeof value !== "string") return null;
   const match = value.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/);
@@ -44,6 +53,22 @@ function parseBloodPressure(value) {
     systolic: Number(match[1].replace(",", ".")),
     diastolic: Number(match[2].replace(",", ".")),
   };
+}
+
+function pointTimestamp(point) {
+  const dateStr = point.time ? `${point.date}T${point.time}:00` : `${point.date}T00:00:00`;
+  const ts = new Date(dateStr).getTime();
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+function formatAxisLabel(timestamp, spanMs) {
+  const d = new Date(timestamp);
+  const dateStr = d.toISOString().slice(0, 10);
+  if (spanMs <= 24 * 60 * 60 * 1000 * 2) {
+    const timeStr = d.toISOString().slice(11, 16);
+    return `${dateStr} ${timeStr}`;
+  }
+  return dateStr;
 }
 
 function emptyChart(hass) {
@@ -70,14 +95,14 @@ function multiLineChart(hass, seriesList) {
   const plotHeight = height - top - bottom;
   const allValues = allPoints.map((p) => p.value);
   const { min, max, range } = valueRange(allValues);
-  const dates = [...new Set(allPoints.map((p) => p.date))].sort();
-  const xFor = (date) => {
-    const index = dates.indexOf(date);
-    return dates.length <= 1
-      ? left + plotWidth / 2
-      : left + (index / (dates.length - 1)) * plotWidth;
-  };
+
+  const allTimestamps = allPoints.map(pointTimestamp);
+  const minTs = Math.min(...allTimestamps);
+  const maxTs = Math.max(...allTimestamps);
+  const tsRange = maxTs - minTs || 1;
+  const xFor = (ts) => left + ((ts - minTs) / tsRange) * plotWidth;
   const yFor = (value) => top + ((max - value) / range) * plotHeight;
+
   const gridLines = [];
   for (let i = 0; i <= 4; i++) {
     const value = min + (range / 4) * i;
@@ -89,30 +114,29 @@ function multiLineChart(hass, seriesList) {
       `<text x="${left - 8}" y="${y + 4}" text-anchor="end">${value.toFixed(1)}</text>`
     );
   }
-  const dateLabels = dates
-    .map((date, index) => {
-      if (
-        dates.length > 8 &&
-        index % Math.ceil(dates.length / 8) !== 0 &&
-        index !== dates.length - 1
-      )
-        return "";
-      const x = xFor(date);
-      return `<text x="${x}" y="${height - bottom + 20}" text-anchor="middle" transform="rotate(-30 ${x} ${height - bottom + 20})">${escapeHtml(date)}</text>`;
+
+  const uniqueTimestamps = [...new Set(allTimestamps)].sort((a, b) => a - b);
+  const maxLabels = 8;
+  const labelStep = Math.max(1, Math.ceil(uniqueTimestamps.length / maxLabels));
+  const dateLabels = uniqueTimestamps
+    .map((ts, index) => {
+      if (index % labelStep !== 0 && index !== uniqueTimestamps.length - 1) return "";
+      const x = xFor(ts);
+      const label = formatAxisLabel(ts, tsRange);
+      return `<text x="${x}" y="${height - bottom + 20}" text-anchor="middle" transform="rotate(-30 ${x} ${height - bottom + 20})">${escapeHtml(label)}</text>`;
     })
     .join("");
+
   const lines = seriesList
     .map((s, index) => {
       const color = palette[index % palette.length];
-      const sorted = [...s.points].sort((a, b) =>
-        (a.date + a.time).localeCompare(b.date + b.time)
-      );
+      const sorted = [...s.points].sort((a, b) => pointTimestamp(a) - pointTimestamp(b));
       const path = sorted
-        .map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(p.date)} ${yFor(p.value)}`)
+        .map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(pointTimestamp(p))} ${yFor(p.value)}`)
         .join(" ");
       const dots = sorted
         .map(
-          (p) => `<circle cx="${xFor(p.date)}" cy="${yFor(p.value)}" r="4" fill="${color}">
+          (p) => `<circle cx="${xFor(pointTimestamp(p))}" cy="${yFor(p.value)}" r="4" fill="${color}">
             <title>${escapeHtml(s.name)}: ${p.value}${s.unit ? " " + escapeHtml(s.unit) : ""} (${escapeHtml(p.date)}${p.time ? " " + escapeHtml(p.time) : ""})</title>
           </circle>`
         )
@@ -120,12 +144,14 @@ function multiLineChart(hass, seriesList) {
       return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" />${dots}`;
     })
     .join("");
+
   const legend = seriesList
     .map((s, index) => {
       const color = palette[index % palette.length];
       return `<span class="medicalhistory-legend-item"><span class="medicalhistory-legend-color" style="background:${color}"></span>${escapeHtml(s.name)}${s.unit ? ` [${escapeHtml(s.unit)}]` : ""}</span>`;
     })
     .join("");
+
   return `
     <svg class="medicalhistory-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(t(hass, "diagrams_title"))}">
       ${gridLines.join("")}
@@ -142,6 +168,7 @@ class MedicalHistoryDiagrammeCard extends HTMLElement {
     super();
     this._persons = [];
     this._entries = [];
+    this._timeRange = "all";
     this._filters = {
       person_id: "",
       date_from: "",
@@ -243,6 +270,17 @@ class MedicalHistoryDiagrammeCard extends HTMLElement {
     return options.join("");
   }
 
+  _timeFilterOptions() {
+    return timeFilterOptions
+      .map(
+        (opt) => `
+      <option value="${opt.value}" ${this._timeRange === opt.value ? "selected" : ""}>
+        ${escapeHtml(t(this._hass, opt.labelKey))}
+      </option>`
+      )
+      .join("");
+  }
+
   _metricLabel(metric) {
     return t(this._hass, metric.labelKey) + (metric.suffix || "");
   }
@@ -322,12 +360,8 @@ class MedicalHistoryDiagrammeCard extends HTMLElement {
             <select id="medicalhistory-filter-person">${this._personOptions(this._filters.person_id)}</select>
           </div>
           <div class="medicalhistory-filter">
-            <label for="medicalhistory-filter-date-from">${escapeHtml(t(this._hass, "filter_date_from"))}</label>
-            <input id="medicalhistory-filter-date-from" type="date" value="${escapeHtml(this._filters.date_from)}">
-          </div>
-          <div class="medicalhistory-filter">
-            <label for="medicalhistory-filter-date-to">${escapeHtml(t(this._hass, "filter_date_to"))}</label>
-            <input id="medicalhistory-filter-date-to" type="date" value="${escapeHtml(this._filters.date_to)}">
+            <label for="medicalhistory-filter-timerange">${escapeHtml(t(this._hass, "filter_time_range"))}</label>
+            <select id="medicalhistory-filter-timerange">${this._timeFilterOptions()}</select>
           </div>
           <label class="medicalhistory-checkbox">
             <input id="medicalhistory-show-archived" type="checkbox" ${this._showArchived ? "checked" : ""}>
@@ -347,12 +381,11 @@ class MedicalHistoryDiagrammeCard extends HTMLElement {
       this._filters.person_id = event.target.value ? Number(event.target.value) : "";
       this._load();
     });
-    this.querySelector("#medicalhistory-filter-date-from")?.addEventListener("change", (event) => {
-      this._filters.date_from = event.target.value;
-      this._load();
-    });
-    this.querySelector("#medicalhistory-filter-date-to")?.addEventListener("change", (event) => {
-      this._filters.date_to = event.target.value;
+    this.querySelector("#medicalhistory-filter-timerange")?.addEventListener("change", (event) => {
+      this._timeRange = event.target.value;
+      const range = timeRangeToDates(this._timeRange);
+      this._filters.date_from = range.date_from;
+      this._filters.date_to = range.date_to;
       this._load();
     });
     this.querySelector("#medicalhistory-show-archived")?.addEventListener("change", (event) => {
@@ -394,5 +427,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "medicalhistory-diagramme-card",
   name: "MedicalHistory: Vitalwerte-Diagramme",
-  description: "Diagramm für Temperatur, Puls, SpO2, Blutzucker und Blutdruck mit Wert-Auswahl per Checkbox",
+  description: "Diagramm nach Uhrzeit mit Zeitfilter (Heute, 24h, 7 Tage, 1 Monat, Alle) und Wert-Auswahl per Checkbox",
 });

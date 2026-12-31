@@ -9,7 +9,7 @@ HomeAssistant-Custom-Integration zur Verwaltung medizinischer Daten für mehrere
 - **Personenverwaltung**: Anlegen, Bearbeiten, Löschen (mit Sicherheitsabfrage) von Personen mit Name, Geschlecht, Geburtsdatum und Bild
 - **Medikation**: Erfassung und Verwaltung von Medikationseinträgen (Medikament, Dosierung, Einnahmezyklus, Memo)
 - **Vitalwerte**: Erfassung von Vitalwerte-Messungen (Temperatur, Puls, SpO2, Blutdruck, Allgemeinzustand, Memo)
-- **Diagramme**: Visualisierung von Temperatur, Puls, SpO2, Blutzucker und Blutdruck in einem Diagramm mit Checkbox-Auswahl der Werte
+- **Diagramme**: Visualisierung von Temperatur, Puls, SpO2, Blutzucker und Blutdruck in einem Diagramm mit Checkbox-Auswahl, Zeitachse (Uhrzeit) und Zeitfilter (Heute, 24h, 7 Tage, 1 Monat, Alle)
 - **Gewichts-Diagramm**: Separates Diagramm für den Gewichtsverlauf
 - **Lokale Speicherung**: SQLite-Datenbank, Daten bleiben dauerhaft erhalten
 - **Mehrsprachig**: Deutsch und Englisch (weitere Sprachen vorbereitet)
@@ -77,14 +77,6 @@ Weitere Details zu den Cards findest du in [docs/cards.md](docs/cards.md).
 
 ### Export
 - CSV-Export der Vitalwerte mit Filtern (Person, Datumsbereich)
-
-## Entwicklung
-
-Tests ausführen:
-
-```bash
-python -m unittest discover tests/
-```
 
 ## Lizenz
 
