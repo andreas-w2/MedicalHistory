@@ -61,6 +61,8 @@ const translations = {
     confirm_delete_records_final: "Person und alle zugehörigen Einträge endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
     deleted_with_records: "Person und zugehörige Einträge gelöscht.",
     confirm_delete_with_records: "Die Person hat Einträge und wird archiviert. Fortfahren?",
+    export_csv: "CSV exportieren",
+    export_started: "CSV-Download wurde gestartet.",
   },
   en: {
     persons_title: "Persons",
@@ -124,6 +126,8 @@ const translations = {
     confirm_delete_records_final: "Permanently delete the person and all associated entries? This cannot be undone.",
     deleted_with_records: "Person and associated entries deleted.",
     confirm_delete_with_records: "This person has entries and will be archived. Continue?",
+    export_csv: "Export CSV",
+    export_started: "CSV download started.",
   },
 };
 
@@ -222,6 +226,29 @@ export function today() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
+}
+
+export function nowLocalInput() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+export function formatDateTime(value) {
+  if (!value) return "";
+  return String(value).replace("T", " ").slice(0, 16);
+}
+
+export function downloadCsv(filename, content, contentType) {
+  const blob = new Blob([content], { type: contentType || "text/csv; charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename || "export.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export async function loadPersons(hass, includeArchived = false) {

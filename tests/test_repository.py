@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.1.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -68,6 +68,7 @@ class RepositoryStructureTest(unittest.TestCase):
             "medicalhistory/vital_value_create",
             "medicalhistory/vital_value_update",
             "medicalhistory/vital_value_delete",
+            "medicalhistory/vital_values_export_csv",
         ):
             self.assertIn(command, websocket)
 
@@ -79,8 +80,9 @@ class RepositoryStructureTest(unittest.TestCase):
             self.assertIn(field, storage)
         for field in ("medication", "dosage", "cycle", "memo"):
             self.assertIn(field, storage)
-        for field in ("temperature", "pulse", "spo2", "blood_pressure", "general_condition"):
+        for field in ("temperature", "pulse", "spo2", "medication", "blood_pressure", "general_condition"):
             self.assertIn(field, storage)
+        self.assertIn("export_vital_values_csv", storage)
 
     def test_frontend_cards_registered(self) -> None:
         for card_file, card_type in (
@@ -127,6 +129,24 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("filter_date_to", vitalwerte)
         self.assertIn("date_from", vitalwerte)
         self.assertIn("date_to", vitalwerte)
+
+    def test_vitalwerte_card_has_datetime_and_export(self) -> None:
+        vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("datetime-local", vitalwerte)
+        self.assertIn("nowLocalInput", vitalwerte)
+        self.assertIn("formatDateTime", vitalwerte)
+        self.assertIn("vital_values_export_csv", vitalwerte)
+        self.assertIn("downloadCsv", vitalwerte)
+        self.assertIn('name="medication"', vitalwerte)
+
+    def test_diagrams_card_excludes_medication(self) -> None:
+        diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn('"medication"', diagrams)
+        self.assertNotIn("entry.medication", diagrams)
 
 
 if __name__ == "__main__":
