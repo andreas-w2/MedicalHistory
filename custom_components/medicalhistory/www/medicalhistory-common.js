@@ -312,15 +312,6 @@ export function timeRangeToDates(range) {
   }
 }
 
-export function personThumbnail(persons, personId) {
-  if (personId === null || personId === undefined) return "";
-  const person = persons.find((p) => String(p.id) === String(personId));
-  if (!person || !person.image) return "";
-  const src = safeImageSource(person.image);
-  if (!src) return "";
-  return `<img src="${escapeHtml(src)}" class="medicalhistory-person-thumb" alt="">`;
-}
-
 export function today() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -428,6 +419,5 @@ export const cardStyles = `
   .medicalhistory-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--primary-color, #03a9f4); cursor: pointer; }
   .medicalhistory-icon-button:hover { background: var(--secondary-background-color, #eee); }
   .medicalhistory-delete-entry { color: var(--error-color, #b00020); }
-  .medicalhistory-person-thumb { display: inline-block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: middle; }
   @media (max-width: 600px) { .medicalhistory-form { grid-template-columns: 1fr; } }
 `;

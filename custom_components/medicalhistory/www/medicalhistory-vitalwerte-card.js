@@ -11,7 +11,6 @@ import {
   formatBloodSugar,
   formatWeight,
   formatBloodPressure,
-  personThumbnail,
   loadPersons,
   loadVitalValues,
   errorMessage,
@@ -311,7 +310,7 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       .map(
         (entry) => `
       <tr>
-        <td>${personThumbnail(this._persons, entry.person_id)}${escapeHtml(displayValue(entry.person_label))}</td>
+        <td>${escapeHtml(displayValue(entry.person_label))}</td>
         <td>${escapeHtml(formatDateTime(entry.date))}</td>
         <td>${escapeHtml(formatTemperature(entry.temperature))}</td>
         <td>${escapeHtml(formatPulse(entry.pulse))}</td>

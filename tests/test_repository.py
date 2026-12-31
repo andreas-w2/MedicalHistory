@@ -187,10 +187,10 @@ class RepositoryStructureTest(unittest.TestCase):
             "formatBloodSugar",
             "formatWeight",
             "formatBloodPressure",
-            "personThumbnail",
         ):
             self.assertIn(f"export function {func}", common)
-        self.assertIn("medicalhistory-person-thumb", common)
+        self.assertNotIn("personThumbnail", common)
+        self.assertNotIn("medicalhistory-person-thumb", common)
 
     def test_vitalwerte_card_uses_formatters(self) -> None:
         vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
@@ -203,15 +203,15 @@ class RepositoryStructureTest(unittest.TestCase):
             "formatBloodSugar",
             "formatWeight",
             "formatBloodPressure",
-            "personThumbnail",
         ):
             self.assertIn(func, vitalwerte)
+        self.assertNotIn("personThumbnail", vitalwerte)
 
-    def test_medikation_card_uses_thumbnail(self) -> None:
+    def test_medikation_card_has_no_thumbnail(self) -> None:
         medikation = (INTEGRATION / "www" / "medicalhistory-medikation-card.js").read_text(
             encoding="utf-8"
         )
-        self.assertIn("personThumbnail", medikation)
+        self.assertNotIn("personThumbnail", medikation)
 
     def test_persons_card_uses_editing_id_pattern(self) -> None:
         persons = (INTEGRATION / "www" / "medicalhistory-persons-card.js").read_text(
