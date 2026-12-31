@@ -25,6 +25,7 @@ SCRIPT_URLS = tuple(
         "medicalhistory-medikation-card.js",
         "medicalhistory-vitalwerte-card.js",
         "medicalhistory-diagramme-card.js",
+        "medicalhistory-gewicht-card.js",
     )
 )
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)

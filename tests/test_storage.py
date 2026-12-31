@@ -150,6 +150,8 @@ class MedicalHistoryStoreTest(unittest.TestCase):
                 "temperature": 37.5,
                 "pulse": 80,
                 "spo2": 98,
+                "blood_sugar": 110,
+                "weight": 75.5,
                 "medication": "Aspirin",
                 "blood_pressure": "120/80",
                 "general_condition": "gut",
@@ -159,18 +161,22 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         self.assertEqual(entry["temperature"], 37.5)
         self.assertEqual(entry["pulse"], 80)
         self.assertEqual(entry["spo2"], 98)
+        self.assertEqual(entry["blood_sugar"], 110)
+        self.assertEqual(entry["weight"], 75.5)
         self.assertEqual(entry["medication"], "Aspirin")
         self.assertEqual(entry["blood_pressure"], "120/80")
         self.assertEqual(entry["person_label"], "Max")
         self.assertTrue(entry["date"].startswith("2025-01-15T14:30"))
 
         updated = self.store.update_vital_value(
-            entry["id"], {"temperature": 38.2, "pulse": 95}
+            entry["id"], {"temperature": 38.2, "pulse": 95, "weight": 75.0}
         )
         self.assertEqual(updated["temperature"], 38.2)
         self.assertEqual(updated["pulse"], 95)
+        self.assertEqual(updated["weight"], 75.0)
         self.assertTrue(updated["date"].startswith("2025-01-15T14:30"))
         self.assertEqual(updated["spo2"], 98)
+        self.assertEqual(updated["blood_sugar"], 110)
         self.assertEqual(updated["medication"], "Aspirin")
 
     def test_vital_value_datetime_formats(self) -> None:
@@ -251,7 +257,7 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         csv_content = self.store.export_vital_values_csv()
         self.assertTrue(csv_content.startswith("\ufeff"))
         self.assertIn(
-            "Person,Datum,Temperatur,Puls,SpO2,Medikament,Blutdruck,Allgemeinzustand,Memo",
+            "Person,Datum,Temperatur,Puls,SpO2,Blutzucker,Gewicht,Medikament,Blutdruck,Allgemeinzustand,Memo",
             csv_content,
         )
         self.assertIn("Max", csv_content)
@@ -299,6 +305,8 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         self.assertIsNone(entry["person_id"])
         self.assertIsNone(entry["date"])
         self.assertIsNone(entry["temperature"])
+        self.assertIsNone(entry["blood_sugar"])
+        self.assertIsNone(entry["weight"])
         self.assertIsNone(entry["medication"])
 
     def test_medication_migration(self) -> None:

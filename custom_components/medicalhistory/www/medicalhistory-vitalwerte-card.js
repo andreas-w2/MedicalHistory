@@ -26,6 +26,8 @@ const sortColumns = [
   { key: "temperature", label: "temperature" },
   { key: "pulse", label: "pulse" },
   { key: "spo2", label: "spo2" },
+  { key: "blood_sugar", label: "blood_sugar" },
+  { key: "weight", label: "weight" },
   { key: "medication", label: "medication" },
   { key: "blood_pressure", label: "blood_pressure" },
   { key: "general_condition", label: "general_condition" },
@@ -175,6 +177,14 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
             <input id="medicalhistory-vital-spo2" name="spo2" type="number" step="any">
           </div>
           <div class="medicalhistory-field">
+            <label for="medicalhistory-vital-blood-sugar">${escapeHtml(t(this._hass, "blood_sugar"))}</label>
+            <input id="medicalhistory-vital-blood-sugar" name="blood_sugar" type="number" step="any">
+          </div>
+          <div class="medicalhistory-field">
+            <label for="medicalhistory-vital-weight">${escapeHtml(t(this._hass, "weight"))}</label>
+            <input id="medicalhistory-vital-weight" name="weight" type="number" step="any">
+          </div>
+          <div class="medicalhistory-field">
             <label for="medicalhistory-vital-medication">${escapeHtml(t(this._hass, "medication"))}</label>
             <input id="medicalhistory-vital-medication" name="medication" type="text">
           </div>
@@ -299,6 +309,8 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
         <td>${escapeHtml(displayValue(entry.temperature))}</td>
         <td>${escapeHtml(displayValue(entry.pulse))}</td>
         <td>${escapeHtml(displayValue(entry.spo2))}</td>
+        <td>${escapeHtml(displayValue(entry.blood_sugar))}</td>
+        <td>${escapeHtml(displayValue(entry.weight))}</td>
         <td>${escapeHtml(displayValue(entry.medication))}</td>
         <td>${escapeHtml(displayValue(entry.blood_pressure))}</td>
         <td>${escapeHtml(displayValue(entry.general_condition))}</td>
@@ -351,6 +363,8 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       temperature: entry.temperature,
       pulse: entry.pulse,
       spo2: entry.spo2,
+      blood_sugar: entry.blood_sugar,
+      weight: entry.weight,
       medication: entry.medication,
       blood_pressure: entry.blood_pressure,
       general_condition: entry.general_condition,
@@ -390,6 +404,8 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       temperature: numberValue(value("temperature")),
       pulse: numberValue(value("pulse")),
       spo2: numberValue(value("spo2")),
+      blood_sugar: numberValue(value("blood_sugar")),
+      weight: numberValue(value("weight")),
       medication: text("medication"),
       blood_pressure: text("blood_pressure"),
       general_condition: text("general_condition"),

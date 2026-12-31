@@ -19,7 +19,7 @@ MEDICATION_TEXT_FIELDS = ("medication", "dosage", "cycle", "memo")
 
 VITAL_VALUE_TEXT_FIELDS = ("medication", "blood_pressure", "general_condition", "memo")
 VITAL_VALUE_DATETIME_FIELDS = ("date",)
-VITAL_VALUE_NUMBER_FIELDS = ("temperature", "pulse", "spo2")
+VITAL_VALUE_NUMBER_FIELDS = ("temperature", "pulse", "spo2", "blood_sugar", "weight")
 
 
 class MedicalHistoryStore:
@@ -78,6 +78,8 @@ class MedicalHistoryStore:
                     temperature REAL,
                     pulse REAL,
                     spo2 REAL,
+                    blood_sugar REAL,
+                    weight REAL,
                     medication TEXT,
                     blood_pressure TEXT,
                     general_condition TEXT,
@@ -91,7 +93,7 @@ class MedicalHistoryStore:
                     ON vital_values(person_id);
                 CREATE INDEX IF NOT EXISTS idx_medicalhistory_vital_date
                     ON vital_values(date);
-                PRAGMA user_version = 2;
+                PRAGMA user_version = 3;
                 """
             )
             vital_columns = {
@@ -100,6 +102,10 @@ class MedicalHistoryStore:
             }
             if "medication" not in vital_columns:
                 connection.execute("ALTER TABLE vital_values ADD COLUMN medication TEXT")
+            if "blood_sugar" not in vital_columns:
+                connection.execute("ALTER TABLE vital_values ADD COLUMN blood_sugar REAL")
+            if "weight" not in vital_columns:
+                connection.execute("ALTER TABLE vital_values ADD COLUMN weight REAL")
 
     @staticmethod
     def _now() -> str:
@@ -293,6 +299,8 @@ class MedicalHistoryStore:
                 "temperature",
                 "pulse",
                 "spo2",
+                "blood_sugar",
+                "weight",
                 "medication",
                 "blood_pressure",
                 "general_condition",
@@ -575,9 +583,9 @@ class MedicalHistoryStore:
                 """
                 INSERT INTO vital_values (
                     person_id, date, temperature, pulse, spo2,
-                    medication, blood_pressure, general_condition, memo,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    blood_sugar, weight, medication, blood_pressure,
+                    general_condition, memo, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     values["person_id"],
@@ -585,6 +593,8 @@ class MedicalHistoryStore:
                     values["temperature"],
                     values["pulse"],
                     values["spo2"],
+                    values["blood_sugar"],
+                    values["weight"],
                     values["medication"],
                     values["blood_pressure"],
                     values["general_condition"],
@@ -652,6 +662,8 @@ class MedicalHistoryStore:
                 "Temperatur",
                 "Puls",
                 "SpO2",
+                "Blutzucker",
+                "Gewicht",
                 "Medikament",
                 "Blutdruck",
                 "Allgemeinzustand",
@@ -666,6 +678,8 @@ class MedicalHistoryStore:
                     record["temperature"],
                     record["pulse"],
                     record["spo2"],
+                    record["blood_sugar"],
+                    record["weight"],
                     record["medication"],
                     record["blood_pressure"],
                     record["general_condition"],

@@ -56,6 +56,8 @@ VITAL_VALUE_FIELDS = {
     probatio.Optional("temperature"): probatio.Any(None, int, float),
     probatio.Optional("pulse"): probatio.Any(None, int, float),
     probatio.Optional("spo2"): probatio.Any(None, int, float),
+    probatio.Optional("blood_sugar"): probatio.Any(None, int, float),
+    probatio.Optional("weight"): probatio.Any(None, int, float),
     probatio.Optional("medication"): probatio.Any(None, str),
     probatio.Optional("blood_pressure"): probatio.Any(None, str),
     probatio.Optional("general_condition"): probatio.Any(None, str),
