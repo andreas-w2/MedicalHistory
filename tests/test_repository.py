@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.2.0")
+        self.assertEqual(manifest["version"], "1.2.1")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -143,6 +143,16 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("filter_date_to", vitalwerte)
         self.assertIn("date_from", vitalwerte)
         self.assertIn("date_to", vitalwerte)
+
+    def test_persons_card_uses_editing_id_pattern(self) -> None:
+        persons = (INTEGRATION / "www" / "medicalhistory-persons-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("_editingId", persons)
+        self.assertIn("this._editingId = selected ? selected.id : null", persons)
+        self.assertIn("const editingId = this._editingId", persons)
+        self.assertIn("editingId ? \"medicalhistory/person_update\"", persons)
+        self.assertIn("person_id: editingId", persons)
 
     def test_vitalwerte_card_has_datetime_and_export(self) -> None:
         vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
