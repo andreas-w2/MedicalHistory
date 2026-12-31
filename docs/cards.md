@@ -2,7 +2,7 @@
 
 > **Wichtiger Hinweis:** Diese Integration ersetzt **keine medizinische Dokumentation**. Medikamente sollten nur nach ärztlicher Konsultation oder Beratung bei einer pharmazeutischen Fachkraft eingenommen werden.
 
-Die Integration lädt alle vier Cards automatisch als JavaScript-Module. Es sind keine separat eingetragenen Dashboard-Ressourcen erforderlich. Die Cards werden per YAML oder über die Card-Auswahl zum Dashboard hinzugefügt.
+Die Integration lädt alle fünf Cards automatisch als JavaScript-Module. Es sind keine separat eingetragenen Dashboard-Ressourcen erforderlich. Die Cards werden per YAML oder über die Card-Auswahl zum Dashboard hinzugefügt.
 
 ## Gemeinsame Konfiguration
 
@@ -55,6 +55,16 @@ width: 100%
 grid_columns: full
 ```
 
+### Gewicht
+
+```yaml
+type: custom:medicalhistory-gewicht-card
+title: Gewichtsverlauf
+background_color: "#fff3e0"
+width: 100%
+grid_columns: full
+```
+
 Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `grid_columns: 6` verwendet werden. `width` steuert die CSS-Breite in anderen Dashboard-Layouts.
 
 ## Personenverwaltung
@@ -81,7 +91,7 @@ Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `gri
 ## Vitalwerte
 
 - Der obere Bereich dient zum Anlegen und Bearbeiten von Vitalwerte-Einträgen.
-- Felder: Person, Datum und Uhrzeit, Temperatur, Puls, SpO2, Medikament, Blutdruck, Allgemeinzustand, Memo.
+- Felder: Person, Datum und Uhrzeit, Temperatur, Puls, SpO2, Blutzucker, Gewicht, Medikament, Blutdruck, Allgemeinzustand, Memo.
 - Das Datumsfeld ist ein **Datum-Uhrzeit-Feld**. Bei neuer Erfassung wird automatisch die aktuelle Uhrzeit voreingestellt. Beim Bearbeiten bleiben Datum und Uhrzeit erhalten, sofern sie nicht manuell geändert werden.
 - Ein Klick auf das **Stift-Symbol** lädt den ausgewählten Datensatz in das Formular. **Speichern** aktualisiert den vorhandenen Datensatz.
 - **Abbrechen** beendet den Bearbeitungsmodus ohne Speichern.
@@ -92,11 +102,18 @@ Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `gri
 
 ## Vitalwerte-Diagramme
 
-- Darstellung von Temperatur, Puls, SpO2 und Blutdruck als Liniendiagramme (SVG, keine externe Bibliothek).
+- Alle ausgewählten Werte werden in **einem gemeinsamen Diagramm** als Liniendiagramme dargestellt (SVG, keine externe Bibliothek).
+- **Checkbox-Auswahl**: Über die Checkboxen können die darzustellenden Werte ausgewählt werden: Temperatur, Puls, SpO2, Blutzucker, Blutdruck (systolisch/diastolisch).
 - Filter nach Person, Zeitraum von/bis und Archivstatus.
 - Blutdruck wird aus dem Format `systolisch/diastolisch` (z. B. `120/80`) parsed und als zwei Linien dargestellt.
 - Alle gespeicherten Werte der ausgewählten Personen und Zeiträume sind darstellbar.
-- Ein Klick auf einen Datenpunkt zeigt den genauen Wert mit Datum als Tooltip.
+- Ein Klick auf einen Datenpunkt zeigt den genauen Wert mit Datum und Uhrzeit als Tooltip.
+
+## Gewicht
+
+- Separates Diagramm nur für den **Gewichtsverlauf** (in kg).
+- Filter nach Person, Zeitraum von/bis und Archivstatus.
+- Ein Klick auf einen Datenpunkt zeigt den genauen Wert mit Datum und Uhrzeit als Tooltip.
 
 ## Vollbreite und Sections
 

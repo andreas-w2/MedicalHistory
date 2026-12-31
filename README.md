@@ -9,7 +9,8 @@ HomeAssistant-Custom-Integration zur Verwaltung medizinischer Daten für mehrere
 - **Personenverwaltung**: Anlegen, Bearbeiten, Löschen (mit Sicherheitsabfrage) von Personen mit Name, Geschlecht, Geburtsdatum und Bild
 - **Medikation**: Erfassung und Verwaltung von Medikationseinträgen (Medikament, Dosierung, Einnahmezyklus, Memo)
 - **Vitalwerte**: Erfassung von Vitalwerte-Messungen (Temperatur, Puls, SpO2, Blutdruck, Allgemeinzustand, Memo)
-- **Diagramme**: Visualisierung von Temperatur, Puls, SpO2 und Blutdruck als Liniendiagramme
+- **Diagramme**: Visualisierung von Temperatur, Puls, SpO2, Blutzucker und Blutdruck in einem Diagramm mit Checkbox-Auswahl der Werte
+- **Gewichts-Diagramm**: Separates Diagramm für den Gewichtsverlauf
 - **Lokale Speicherung**: SQLite-Datenbank, Daten bleiben dauerhaft erhalten
 - **Mehrsprachig**: Deutsch und Englisch (weitere Sprachen vorbereitet)
 - **Lovelace-Cards**: Vier Cards für Personen, Medikation, Vitalwerte und Diagramme
@@ -40,6 +41,8 @@ type: custom:medicalhistory-medikation-card
 type: custom:medicalhistory-vitalwerte-card
 ---
 type: custom:medicalhistory-diagramme-card
+---
+type: custom:medicalhistory-gewicht-card
 ```
 
 Weitere Details zu den Cards findest du in [docs/cards.md](docs/cards.md).
@@ -65,6 +68,8 @@ Weitere Details zu den Cards findest du in [docs/cards.md](docs/cards.md).
 - Temperatur
 - Puls
 - SpO2
+- Blutzucker
+- Gewicht
 - Medikament
 - Blutdruck
 - Allgemeinzustand
