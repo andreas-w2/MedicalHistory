@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.3.0")
+        self.assertEqual(manifest["version"], "1.4.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -113,6 +113,37 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("loadVitalValues", common)
         self.assertIn("medicalhistory-updated", common)
 
+    def test_diagrams_card_datetime_axis_and_time_filter(self) -> None:
+        diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pointTimestamp", diagrams)
+        self.assertIn("timeRangeToDates", diagrams)
+        self.assertIn("filter-timerange", diagrams)
+        self.assertIn("filter_time_today", diagrams)
+        self.assertIn("filter_time_24h", diagrams)
+        self.assertIn("filter_time_7d", diagrams)
+        self.assertIn("filter_time_1month", diagrams)
+        self.assertIn("filter_time_all", diagrams)
+        self.assertNotIn("filter-date-from", diagrams)
+        self.assertNotIn("filter-date-to", diagrams)
+
+    def test_common_js_time_range_helper(self) -> None:
+        common = (INTEGRATION / "www" / "medicalhistory-common.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("export function timeRangeToDates", common)
+        self.assertIn('"today"', common)
+        self.assertIn('"24h"', common)
+        self.assertIn('"7d"', common)
+        self.assertIn('"1month"', common)
+        self.assertIn('"all"', common)
+
+    def test_readme_has_no_testing_instructions(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("unittest", readme)
+        self.assertNotIn("## Entwicklung", readme)
+
     def test_diagrams_card_has_all_metrics(self) -> None:
         diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
             encoding="utf-8"
@@ -156,10 +187,10 @@ class RepositoryStructureTest(unittest.TestCase):
             "formatBloodSugar",
             "formatWeight",
             "formatBloodPressure",
-            "personThumbnail",
         ):
             self.assertIn(f"export function {func}", common)
-        self.assertIn("medicalhistory-person-thumb", common)
+        self.assertNotIn("personThumbnail", common)
+        self.assertNotIn("medicalhistory-person-thumb", common)
 
     def test_vitalwerte_card_uses_formatters(self) -> None:
         vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
@@ -172,15 +203,15 @@ class RepositoryStructureTest(unittest.TestCase):
             "formatBloodSugar",
             "formatWeight",
             "formatBloodPressure",
-            "personThumbnail",
         ):
             self.assertIn(func, vitalwerte)
+        self.assertNotIn("personThumbnail", vitalwerte)
 
-    def test_medikation_card_uses_thumbnail(self) -> None:
+    def test_medikation_card_has_no_thumbnail(self) -> None:
         medikation = (INTEGRATION / "www" / "medicalhistory-medikation-card.js").read_text(
             encoding="utf-8"
         )
-        self.assertIn("personThumbnail", medikation)
+        self.assertNotIn("personThumbnail", medikation)
 
     def test_persons_card_uses_editing_id_pattern(self) -> None:
         persons = (INTEGRATION / "www" / "medicalhistory-persons-card.js").read_text(

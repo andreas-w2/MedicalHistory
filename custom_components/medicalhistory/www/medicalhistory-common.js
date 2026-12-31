@@ -61,6 +61,12 @@ const translations = {
     chart_weight: "Gewicht",
     chart_blood_pressure: "Blutdruck",
     chart_metrics: "Diagramm-Werte",
+    filter_time_today: "Heute",
+    filter_time_24h: "24 Stunden",
+    filter_time_7d: "7 Tage",
+    filter_time_1month: "1 Monat",
+    filter_time_all: "Alles",
+    filter_time_range: "Zeitraum",
     no_chart_data: "Keine Daten für diese Auswahl.",
     delete_with_records: "Person und Einträge löschen",
     confirm_delete_records_final: "Person und alle zugehörigen Einträge endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -131,6 +137,12 @@ const translations = {
     chart_weight: "Weight",
     chart_blood_pressure: "Blood pressure",
     chart_metrics: "Chart values",
+    filter_time_today: "Today",
+    filter_time_24h: "24 hours",
+    filter_time_7d: "7 days",
+    filter_time_1month: "1 month",
+    filter_time_all: "All",
+    filter_time_range: "Time range",
     no_chart_data: "No data for this selection.",
     delete_with_records: "Delete person and entries",
     confirm_delete_records_final: "Permanently delete the person and all associated entries? This cannot be undone.",
@@ -275,13 +287,29 @@ export function formatBloodPressure(value) {
   return str.slice(0, 7);
 }
 
-export function personThumbnail(persons, personId) {
-  if (personId === null || personId === undefined) return "";
-  const person = persons.find((p) => String(p.id) === String(personId));
-  if (!person || !person.image) return "";
-  const src = safeImageSource(person.image);
-  if (!src) return "";
-  return `<img src="${escapeHtml(src)}" class="medicalhistory-person-thumb" alt="">`;
+export function timeRangeToDates(range) {
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  switch (range) {
+    case "today":
+      return { date_from: today, date_to: today };
+    case "24h": {
+      const from = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      return { date_from: from.toISOString().slice(0, 10), date_to: today };
+    }
+    case "7d": {
+      const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      return { date_from: from.toISOString().slice(0, 10), date_to: today };
+    }
+    case "1month": {
+      const from = new Date(now);
+      from.setMonth(from.getMonth() - 1);
+      return { date_from: from.toISOString().slice(0, 10), date_to: today };
+    }
+    case "all":
+    default:
+      return { date_from: "", date_to: "" };
+  }
 }
 
 export function today() {
@@ -391,6 +419,5 @@ export const cardStyles = `
   .medicalhistory-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--primary-color, #03a9f4); cursor: pointer; }
   .medicalhistory-icon-button:hover { background: var(--secondary-background-color, #eee); }
   .medicalhistory-delete-entry { color: var(--error-color, #b00020); }
-  .medicalhistory-person-thumb { display: inline-block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: middle; }
   @media (max-width: 600px) { .medicalhistory-form { grid-template-columns: 1fr; } }
 `;

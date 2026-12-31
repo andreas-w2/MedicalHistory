@@ -103,10 +103,11 @@ Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `gri
 ## Vitalwerte-Diagramme
 
 - Alle ausgewählten Werte werden in **einem gemeinsamen Diagramm** als Liniendiagramme dargestellt (SVG, keine externe Bibliothek).
+- **X-Achse nach Uhrzeit**: Datenpunkte werden anhand des vollständigen Datums und der Uhrzeit positioniert — mehrere Messungen am selben Tag erscheinen zeitversetzt.
+- **Zeitfilter**: Schnellfilter für **Heute**, **24 Stunden**, **7 Tage**, **1 Monat** oder **Alle** Daten.
 - **Checkbox-Auswahl**: Über die Checkboxen können die darzustellenden Werte ausgewählt werden: Temperatur, Puls, SpO2, Blutzucker, Blutdruck (systolisch/diastolisch).
-- Filter nach Person, Zeitraum von/bis und Archivstatus.
+- Filter nach Person und Archivstatus.
 - Blutdruck wird aus dem Format `systolisch/diastolisch` (z. B. `120/80`) parsed und als zwei Linien dargestellt.
-- Alle gespeicherten Werte der ausgewählten Personen und Zeiträume sind darstellbar.
 - Ein Klick auf einen Datenpunkt zeigt den genauen Wert mit Datum und Uhrzeit als Tooltip.
 
 ## Gewicht
