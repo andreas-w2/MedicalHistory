@@ -1,5 +1,7 @@
 # Anleitung für die MedicalHistory-Cards
 
+> **Wichtiger Hinweis:** Diese Integration ersetzt **keine medizinische Dokumentation**. Medikamente sollten nur nach ärztlicher Konsultation oder Beratung bei einer pharmazeutischen Fachkraft eingenommen werden.
+
 Die Integration lädt alle vier Cards automatisch als JavaScript-Module. Es sind keine separat eingetragenen Dashboard-Ressourcen erforderlich. Die Cards werden per YAML oder über die Card-Auswahl zum Dashboard hinzugefügt.
 
 ## Gemeinsame Konfiguration
@@ -79,12 +81,14 @@ Für eine schmalere Darstellung in der Sections-Ansicht kann beispielsweise `gri
 ## Vitalwerte
 
 - Der obere Bereich dient zum Anlegen und Bearbeiten von Vitalwerte-Einträgen.
-- Felder: Person, Datum, Temperatur, Puls, SpO2, Blutdruck, Allgemeinzustand, Memo.
+- Felder: Person, Datum und Uhrzeit, Temperatur, Puls, SpO2, Medikament, Blutdruck, Allgemeinzustand, Memo.
+- Das Datumsfeld ist ein **Datum-Uhrzeit-Feld**. Bei neuer Erfassung wird automatisch die aktuelle Uhrzeit voreingestellt. Beim Bearbeiten bleiben Datum und Uhrzeit erhalten, sofern sie nicht manuell geändert werden.
 - Ein Klick auf das **Stift-Symbol** lädt den ausgewählten Datensatz in das Formular. **Speichern** aktualisiert den vorhandenen Datensatz.
 - **Abbrechen** beendet den Bearbeitungsmodus ohne Speichern.
 - Ein Klick auf das **Papierkorbsymbol** löscht den einzelnen Eintrag nach einer Sicherheitsabfrage.
 - Alle Spaltenköpfe sind klickbar und wechseln zwischen aufsteigender und absteigender Sortierung.
-- Filter: Person, Datum von, Datum bis. Die Filter können kombiniert werden.
+- Filter: Person, Datum von, Datum bis (reines Datum). Die Filter können kombiniert werden.
+- **CSV-Export**: Der Button **CSV exportieren** exportiert die Vitalwerte entsprechend den aktiven Filtern als CSV-Datei.
 
 ## Vitalwerte-Diagramme
 

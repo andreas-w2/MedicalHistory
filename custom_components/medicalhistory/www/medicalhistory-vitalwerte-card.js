@@ -4,13 +4,15 @@ import {
   applyCardConfig,
   cardGridOptions,
   displayValue,
+  formatDateTime,
   loadPersons,
   loadVitalValues,
   errorMessage,
   notifyUpdated,
   numberValue,
   t,
-  today,
+  nowLocalInput,
+  downloadCsv,
   personDisplayLabel,
   visiblePersons,
 } from "./medicalhistory-common.js";
@@ -24,6 +26,7 @@ const sortColumns = [
   { key: "temperature", label: "temperature" },
   { key: "pulse", label: "pulse" },
   { key: "spo2", label: "spo2" },
+  { key: "medication", label: "medication" },
   { key: "blood_pressure", label: "blood_pressure" },
   { key: "general_condition", label: "general_condition" },
   { key: "memo", label: "memo" },
@@ -146,7 +149,10 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
     this.innerHTML = `
       <style>${cardStyles}</style>
       <div class="medicalhistory-card">
-        <div class="medicalhistory-header"><h2>${escapeHtml(title)}</h2></div>
+        <div class="medicalhistory-header">
+          <h2>${escapeHtml(title)}</h2>
+          <button class="medicalhistory-secondary" id="medicalhistory-export" type="button">${escapeHtml(t(this._hass, "export_csv"))}</button>
+        </div>
         <form id="medicalhistory-vital-form" class="medicalhistory-form">
           <div class="medicalhistory-field">
             <label for="medicalhistory-vital-person">${escapeHtml(t(this._hass, "person"))}</label>
@@ -154,7 +160,7 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
           </div>
           <div class="medicalhistory-field">
             <label for="medicalhistory-vital-date">${escapeHtml(t(this._hass, "date"))}</label>
-            <input id="medicalhistory-vital-date" name="date" type="date" value="${today()}">
+            <input id="medicalhistory-vital-date" name="date" type="datetime-local" value="${nowLocalInput()}">
           </div>
           <div class="medicalhistory-field">
             <label for="medicalhistory-vital-temperature">${escapeHtml(t(this._hass, "temperature"))}</label>
@@ -167,6 +173,10 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
           <div class="medicalhistory-field">
             <label for="medicalhistory-vital-spo2">${escapeHtml(t(this._hass, "spo2"))}</label>
             <input id="medicalhistory-vital-spo2" name="spo2" type="number" step="any">
+          </div>
+          <div class="medicalhistory-field">
+            <label for="medicalhistory-vital-medication">${escapeHtml(t(this._hass, "medication"))}</label>
+            <input id="medicalhistory-vital-medication" name="medication" type="text">
           </div>
           <div class="medicalhistory-field">
             <label for="medicalhistory-vital-blood-pressure">${escapeHtml(t(this._hass, "blood_pressure"))}</label>
@@ -216,6 +226,7 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       this._save();
     });
     this.querySelector("#medicalhistory-cancel-edit")?.addEventListener("click", () => this._resetForm());
+    this.querySelector("#medicalhistory-export")?.addEventListener("click", () => this._export());
     this.querySelector("#medicalhistory-show-archived")?.addEventListener("change", (event) => {
       this._showArchived = event.target.checked;
       this._filters.include_archived = this._showArchived;
@@ -284,10 +295,11 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
         (entry) => `
       <tr>
         <td>${escapeHtml(displayValue(entry.person_label))}</td>
-        <td>${escapeHtml(displayValue(entry.date))}</td>
+        <td>${escapeHtml(formatDateTime(entry.date))}</td>
         <td>${escapeHtml(displayValue(entry.temperature))}</td>
         <td>${escapeHtml(displayValue(entry.pulse))}</td>
         <td>${escapeHtml(displayValue(entry.spo2))}</td>
+        <td>${escapeHtml(displayValue(entry.medication))}</td>
         <td>${escapeHtml(displayValue(entry.blood_pressure))}</td>
         <td>${escapeHtml(displayValue(entry.general_condition))}</td>
         <td>${escapeHtml(displayValue(entry.memo))}</td>
@@ -335,10 +347,11 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
     const form = this.querySelector("#medicalhistory-vital-form");
     const values = {
       person_id: entry.person_id,
-      date: entry.date,
+      date: entry.date ? entry.date.slice(0, 16) : "",
       temperature: entry.temperature,
       pulse: entry.pulse,
       spo2: entry.spo2,
+      medication: entry.medication,
       blood_pressure: entry.blood_pressure,
       general_condition: entry.general_condition,
       memo: entry.memo,
@@ -359,7 +372,7 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
     const form = this.querySelector("#medicalhistory-vital-form");
     if (form) {
       form.reset();
-      form.elements.namedItem("date").value = today();
+      form.elements.namedItem("date").value = nowLocalInput();
     }
     const submit = this.querySelector("#medicalhistory-vital-submit");
     if (submit) submit.textContent = t(this._hass, "save");
@@ -377,6 +390,7 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       temperature: numberValue(value("temperature")),
       pulse: numberValue(value("pulse")),
       spo2: numberValue(value("spo2")),
+      medication: text("medication"),
       blood_pressure: text("blood_pressure"),
       general_condition: text("general_condition"),
       memo: text("memo"),
@@ -425,6 +439,22 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
     }
   }
 
+  async _export() {
+    try {
+      const result = await this._hass.callWS({
+        type: "medicalhistory/vital_values_export_csv",
+        person_id: this._filters.person_id || null,
+        date_from: this._filters.date_from || null,
+        date_to: this._filters.date_to || null,
+        include_archived: this._showArchived,
+      });
+      downloadCsv(result.filename, result.content, result.content_type);
+      this._showStatus(t(this._hass, "export_started"));
+    } catch (error) {
+      this._showStatus(errorMessage(this._hass, error), true);
+    }
+  }
+
   _showStatus(message, error = false) {
     this._status = { message, error };
     const element = this.querySelector(".medicalhistory-status");
@@ -445,5 +475,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "medicalhistory-vitalwerte-card",
   name: "MedicalHistory: Vitalwerte",
-  description: "Erfassung, Filter, Sortierung, Bearbeiten und Löschen von Vitalwerte-Einträgen",
+  description: "Erfassung, Filter, Sortierung, Bearbeiten, Löschen und CSV-Export von Vitalwerte-Einträgen",
 });

@@ -146,10 +146,11 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         entry = self.store.create_vital_value(
             {
                 "person_id": person["id"],
-                "date": "2025-01-15",
+                "date": "2025-01-15T14:30",
                 "temperature": 37.5,
                 "pulse": 80,
                 "spo2": 98,
+                "medication": "Aspirin",
                 "blood_pressure": "120/80",
                 "general_condition": "gut",
                 "memo": "regulär",
@@ -158,16 +159,29 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         self.assertEqual(entry["temperature"], 37.5)
         self.assertEqual(entry["pulse"], 80)
         self.assertEqual(entry["spo2"], 98)
+        self.assertEqual(entry["medication"], "Aspirin")
         self.assertEqual(entry["blood_pressure"], "120/80")
         self.assertEqual(entry["person_label"], "Max")
+        self.assertTrue(entry["date"].startswith("2025-01-15T14:30"))
 
         updated = self.store.update_vital_value(
             entry["id"], {"temperature": 38.2, "pulse": 95}
         )
         self.assertEqual(updated["temperature"], 38.2)
         self.assertEqual(updated["pulse"], 95)
-        self.assertEqual(updated["date"], "2025-01-15")
+        self.assertTrue(updated["date"].startswith("2025-01-15T14:30"))
         self.assertEqual(updated["spo2"], 98)
+        self.assertEqual(updated["medication"], "Aspirin")
+
+    def test_vital_value_datetime_formats(self) -> None:
+        entry = self.store.create_vital_value({"date": "2025-01-15"})
+        self.assertEqual(entry["date"], "2025-01-15T00:00:00")
+
+        entry = self.store.create_vital_value({"date": "2025-01-15 14:30"})
+        self.assertEqual(entry["date"], "2025-01-15T14:30:00")
+
+        entry = self.store.create_vital_value({"date": "2025-01-15T14:30:45"})
+        self.assertEqual(entry["date"], "2025-01-15T14:30:45")
 
     def test_vital_value_delete_requires_confirmation(self) -> None:
         entry = self.store.create_vital_value({"temperature": 37.0})
@@ -181,13 +195,13 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         person1 = self.store.create_person({"name": "P1"})
         person2 = self.store.create_person({"name": "P2"})
         self.store.create_vital_value(
-            {"person_id": person1["id"], "date": "2025-01-01", "temperature": 37.0}
+            {"person_id": person1["id"], "date": "2025-01-01T08:00", "temperature": 37.0}
         )
         self.store.create_vital_value(
-            {"person_id": person1["id"], "date": "2025-02-01", "temperature": 38.0}
+            {"person_id": person1["id"], "date": "2025-02-01T09:30", "temperature": 38.0}
         )
         self.store.create_vital_value(
-            {"person_id": person2["id"], "date": "2025-01-15", "temperature": 37.5}
+            {"person_id": person2["id"], "date": "2025-01-15T12:00", "temperature": 37.5}
         )
 
         self.assertEqual(len(self.store.list_vital_values()), 3)
@@ -208,6 +222,45 @@ class MedicalHistoryStoreTest(unittest.TestCase):
             ),
             1,
         )
+        self.assertEqual(
+            len(
+                self.store.list_vital_values(
+                    date_from="2025-01-01", date_to="2025-01-01"
+                )
+            ),
+            1,
+        )
+
+    def test_vital_values_export_csv(self) -> None:
+        person = self.store.create_person({"name": "Max"})
+        self.store.create_vital_value(
+            {
+                "person_id": person["id"],
+                "date": "2025-01-15T14:30",
+                "temperature": 37.5,
+                "pulse": 80,
+                "spo2": 98,
+                "medication": "Aspirin",
+                "blood_pressure": "120/80",
+            }
+        )
+        self.store.create_vital_value(
+            {"date": "2025-01-16T09:00", "temperature": 36.8}
+        )
+
+        csv_content = self.store.export_vital_values_csv()
+        self.assertTrue(csv_content.startswith("\ufeff"))
+        self.assertIn(
+            "Person,Datum,Temperatur,Puls,SpO2,Medikament,Blutdruck,Allgemeinzustand,Memo",
+            csv_content,
+        )
+        self.assertIn("Max", csv_content)
+        self.assertIn("Aspirin", csv_content)
+        self.assertIn("120/80", csv_content)
+
+        filtered = self.store.export_vital_values_csv(person_id=person["id"])
+        self.assertIn("Max", filtered)
+        self.assertEqual(filtered.count("36.8"), 0)
 
     def test_validation(self) -> None:
         with self.assertRaises(ValueError):
@@ -224,12 +277,16 @@ class MedicalHistoryStoreTest(unittest.TestCase):
     def test_persistence(self) -> None:
         person = self.store.create_person({"name": "Persistent"})
         self.store.create_medication({"person_id": person["id"], "medication": "Test"})
-        self.store.create_vital_value({"person_id": person["id"], "temperature": 37.0})
+        self.store.create_vital_value(
+            {"person_id": person["id"], "temperature": 37.0, "medication": "Aspirin"}
+        )
 
         reopened = STORAGE.MedicalHistoryStore(self.database_path)
         self.assertEqual(len(reopened.list_persons()), 1)
         self.assertEqual(len(reopened.list_medication()), 1)
         self.assertEqual(len(reopened.list_vital_values()), 1)
+        vital = reopened.list_vital_values()[0]
+        self.assertEqual(vital["medication"], "Aspirin")
 
     def test_optional_fields(self) -> None:
         person = self.store.create_person({})
@@ -242,6 +299,35 @@ class MedicalHistoryStoreTest(unittest.TestCase):
         self.assertIsNone(entry["person_id"])
         self.assertIsNone(entry["date"])
         self.assertIsNone(entry["temperature"])
+        self.assertIsNone(entry["medication"])
+
+    def test_medication_migration(self) -> None:
+        import sqlite3
+
+        database_path = Path(self.temp_directory.name) / "legacy.sqlite3"
+        connection = sqlite3.connect(database_path)
+        connection.execute(
+            """
+            CREATE TABLE vital_values (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                person_id INTEGER,
+                date TEXT,
+                temperature REAL,
+                pulse REAL,
+                spo2 REAL,
+                blood_pressure TEXT,
+                general_condition TEXT,
+                memo TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.close()
+
+        store = STORAGE.MedicalHistoryStore(database_path)
+        entry = store.create_vital_value({"medication": "Aspirin", "temperature": 37.0})
+        self.assertEqual(entry["medication"], "Aspirin")
 
 
 if __name__ == "__main__":

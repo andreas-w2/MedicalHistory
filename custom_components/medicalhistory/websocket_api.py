@@ -31,6 +31,7 @@ COMMANDS = (
     "medicalhistory/vital_value_create",
     "medicalhistory/vital_value_update",
     "medicalhistory/vital_value_delete",
+    "medicalhistory/vital_values_export_csv",
 )
 
 PERSON_FIELDS = {
@@ -55,6 +56,7 @@ VITAL_VALUE_FIELDS = {
     probatio.Optional("temperature"): probatio.Any(None, int, float),
     probatio.Optional("pulse"): probatio.Any(None, int, float),
     probatio.Optional("spo2"): probatio.Any(None, int, float),
+    probatio.Optional("medication"): probatio.Any(None, str),
     probatio.Optional("blood_pressure"): probatio.Any(None, str),
     probatio.Optional("general_condition"): probatio.Any(None, str),
     probatio.Optional("memo"): probatio.Any(None, str),
@@ -327,6 +329,40 @@ async def websocket_vital_value_delete(
         _send_error(connection, msg, err)
 
 
+@websocket_command(
+    {
+        probatio.Required("type"): "medicalhistory/vital_values_export_csv",
+        probatio.Optional("person_id"): probatio.Any(None, int),
+        probatio.Optional("date_from"): probatio.Any(None, str),
+        probatio.Optional("date_to"): probatio.Any(None, str),
+        probatio.Optional("include_archived"): bool,
+    }
+)
+@async_response
+async def websocket_vital_values_export_csv(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    store: MedicalHistoryStore = hass.data[DOMAIN]
+    try:
+        content = await hass.async_add_executor_job(
+            store.export_vital_values_csv,
+            msg.get("person_id"),
+            msg.get("date_from"),
+            msg.get("date_to"),
+            msg.get("include_archived", False),
+        )
+        connection.send_result(
+            msg["id"],
+            {
+                "filename": "medicalhistory_vitalwerte_export.csv",
+                "content_type": "text/csv; charset=utf-8",
+                "content": content,
+            },
+        )
+    except Exception as err:
+        _send_error(connection, msg, err)
+
+
 def async_register_medicalhistory_commands(
     hass: HomeAssistant, store: MedicalHistoryStore
 ) -> None:
@@ -344,6 +380,7 @@ def async_register_medicalhistory_commands(
         websocket_vital_value_create,
         websocket_vital_value_update,
         websocket_vital_value_delete,
+        websocket_vital_values_export_csv,
     ):
         async_register_command(hass, handler)
 

@@ -2,6 +2,8 @@
 
 HomeAssistant-Custom-Integration zur Verwaltung medizinischer Daten für mehrere Personen.
 
+> **Wichtiger Hinweis:** Diese Integration ersetzt **keine medizinische Dokumentation**. Medikamente sollten nur nach ärztlicher Konsultation oder Beratung bei einer pharmazeutischen Fachkraft eingenommen werden.
+
 ## Features
 
 - **Personenverwaltung**: Anlegen, Bearbeiten, Löschen (mit Sicherheitsabfrage) von Personen mit Name, Geschlecht, Geburtsdatum und Bild
@@ -59,13 +61,17 @@ Weitere Details zu den Cards findest du in [docs/cards.md](docs/cards.md).
 
 ### Vitalwerte
 - Person
-- Datum
+- Datum und Uhrzeit
 - Temperatur
 - Puls
 - SpO2
+- Medikament
 - Blutdruck
 - Allgemeinzustand
 - Memo
+
+### Export
+- CSV-Export der Vitalwerte mit Filtern (Person, Datumsbereich)
 
 ## Entwicklung
 

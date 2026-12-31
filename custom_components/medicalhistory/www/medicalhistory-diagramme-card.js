@@ -91,7 +91,7 @@ function lineChart(hass, series, label, unit) {
       const dots = sorted
         .map(
           (p) => `<circle cx="${xFor(p.date)}" cy="${yFor(p.value)}" r="4" fill="${color}">
-            <title>${escapeHtml(s.name)}: ${p.value}${unit} (${escapeHtml(p.date)})</title>
+            <title>${escapeHtml(s.name)}: ${p.value}${unit} (${escapeHtml(p.date)}${p.time ? " " + escapeHtml(p.time) : ""})</title>
           </circle>`
         )
         .join("");
@@ -229,7 +229,15 @@ class MedicalHistoryDiagrammeCard extends HTMLElement {
       if (!grouped.has(seriesKey)) {
         grouped.set(seriesKey, { name, points: [] });
       }
-      grouped.get(seriesKey).points.push({ date: entry.date, value: Number(value) });
+      const dateLabel = String(entry.date).slice(0, 10);
+      const timeLabel = String(entry.date).length > 10
+        ? String(entry.date).slice(11, 16)
+        : "";
+      grouped.get(seriesKey).points.push({
+        date: dateLabel,
+        time: timeLabel,
+        value: Number(value),
+      });
     }
     return [...grouped.values()];
   }

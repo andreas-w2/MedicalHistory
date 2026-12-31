@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import csv
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
+import io
 import math
 from pathlib import Path
 import sqlite3
@@ -15,8 +17,8 @@ PERSON_DATE_FIELDS = ("birth_date",)
 
 MEDICATION_TEXT_FIELDS = ("medication", "dosage", "cycle", "memo")
 
-VITAL_VALUE_TEXT_FIELDS = ("blood_pressure", "general_condition", "memo")
-VITAL_VALUE_DATE_FIELDS = ("date",)
+VITAL_VALUE_TEXT_FIELDS = ("medication", "blood_pressure", "general_condition", "memo")
+VITAL_VALUE_DATETIME_FIELDS = ("date",)
 VITAL_VALUE_NUMBER_FIELDS = ("temperature", "pulse", "spo2")
 
 
@@ -76,6 +78,7 @@ class MedicalHistoryStore:
                     temperature REAL,
                     pulse REAL,
                     spo2 REAL,
+                    medication TEXT,
                     blood_pressure TEXT,
                     general_condition TEXT,
                     memo TEXT,
@@ -88,9 +91,15 @@ class MedicalHistoryStore:
                     ON vital_values(person_id);
                 CREATE INDEX IF NOT EXISTS idx_medicalhistory_vital_date
                     ON vital_values(date);
-                PRAGMA user_version = 1;
+                PRAGMA user_version = 2;
                 """
             )
+            vital_columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(vital_values)")
+            }
+            if "medication" not in vital_columns:
+                connection.execute("ALTER TABLE vital_values ADD COLUMN medication TEXT")
 
     @staticmethod
     def _now() -> str:
@@ -114,6 +123,25 @@ class MedicalHistoryStore:
             return date.fromisoformat(value).isoformat()
         except ValueError as err:
             raise ValueError(f"{field} must use YYYY-MM-DD") from err
+
+    @staticmethod
+    def _datetime(value: Any, field: str) -> str | None:
+        value = MedicalHistoryStore._text(value, field)
+        if value is None:
+            return None
+        normalized = value.replace(" ", "T")
+        try:
+            parsed = datetime.fromisoformat(normalized)
+        except ValueError:
+            try:
+                return date.fromisoformat(value).isoformat() + "T00:00:00"
+            except ValueError as err:
+                raise ValueError(
+                    f"{field} must use YYYY-MM-DD or YYYY-MM-DDTHH:MM"
+                ) from err
+        if parsed.tzinfo is not None:
+            parsed = parsed.replace(tzinfo=None)
+        return parsed.isoformat(timespec="seconds")
 
     @staticmethod
     def _number(value: Any, field: str) -> float | None:
@@ -210,9 +238,9 @@ class MedicalHistoryStore:
             values["person_id"] = self._identifier(
                 data.get("person_id"), "person_id"
             )
-        for field in VITAL_VALUE_DATE_FIELDS:
+        for field in VITAL_VALUE_DATETIME_FIELDS:
             if include(field):
-                values[field] = self._date(data.get(field), field)
+                values[field] = self._datetime(data.get(field), field)
         for field in VITAL_VALUE_NUMBER_FIELDS:
             if include(field):
                 values[field] = self._number(data.get(field), field)
@@ -265,6 +293,7 @@ class MedicalHistoryStore:
                 "temperature",
                 "pulse",
                 "spo2",
+                "medication",
                 "blood_pressure",
                 "general_condition",
                 "memo",
@@ -515,12 +544,12 @@ class MedicalHistoryStore:
         if date_from is not None:
             normalized_from = self._date(date_from, "date_from")
             if normalized_from is not None:
-                where.append("v.date >= ?")
+                where.append("date(v.date) >= date(?)")
                 parameters.append(normalized_from)
         if date_to is not None:
             normalized_to = self._date(date_to, "date_to")
             if normalized_to is not None:
-                where.append("v.date <= ?")
+                where.append("date(v.date) <= date(?)")
                 parameters.append(normalized_to)
         if not include_archived:
             where.append("(v.person_id IS NULL OR p.archived = 0)")
@@ -546,8 +575,9 @@ class MedicalHistoryStore:
                 """
                 INSERT INTO vital_values (
                     person_id, date, temperature, pulse, spo2,
-                    blood_pressure, general_condition, memo, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    medication, blood_pressure, general_condition, memo,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     values["person_id"],
@@ -555,6 +585,7 @@ class MedicalHistoryStore:
                     values["temperature"],
                     values["pulse"],
                     values["spo2"],
+                    values["medication"],
                     values["blood_pressure"],
                     values["general_condition"],
                     values["memo"],
@@ -598,3 +629,47 @@ class MedicalHistoryStore:
                 "DELETE FROM vital_values WHERE id = ?", (vital_value_id,)
             )
             return {"id": vital_value_id, "action": "deleted"}
+
+    def export_vital_values_csv(
+        self,
+        person_id: Any = None,
+        date_from: Any = None,
+        date_to: Any = None,
+        include_archived: bool = False,
+    ) -> str:
+        records = self.list_vital_values(
+            person_id=person_id,
+            date_from=date_from,
+            date_to=date_to,
+            include_archived=include_archived,
+        )
+        output = io.StringIO()
+        writer = csv.writer(output, lineterminator="\r\n")
+        writer.writerow(
+            [
+                "Person",
+                "Datum",
+                "Temperatur",
+                "Puls",
+                "SpO2",
+                "Medikament",
+                "Blutdruck",
+                "Allgemeinzustand",
+                "Memo",
+            ]
+        )
+        for record in records:
+            writer.writerow(
+                [
+                    record["person_label"],
+                    record["date"],
+                    record["temperature"],
+                    record["pulse"],
+                    record["spo2"],
+                    record["medication"],
+                    record["blood_pressure"],
+                    record["general_condition"],
+                    record["memo"],
+                ]
+            )
+        return "\ufeff" + output.getvalue()
