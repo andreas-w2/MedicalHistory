@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertEqual(manifest["version"], "1.2.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -36,6 +36,7 @@ class RepositoryStructureTest(unittest.TestCase):
             "medicalhistory-medikation-card.js",
             "medicalhistory-vitalwerte-card.js",
             "medicalhistory-diagramme-card.js",
+            "medicalhistory-gewicht-card.js",
         ):
             self.assertTrue((INTEGRATION / "www" / filename).is_file())
         self.assertFalse((ROOT / "www").exists())
@@ -80,7 +81,7 @@ class RepositoryStructureTest(unittest.TestCase):
             self.assertIn(field, storage)
         for field in ("medication", "dosage", "cycle", "memo"):
             self.assertIn(field, storage)
-        for field in ("temperature", "pulse", "spo2", "medication", "blood_pressure", "general_condition"):
+        for field in ("temperature", "pulse", "spo2", "blood_sugar", "weight", "medication", "blood_pressure", "general_condition"):
             self.assertIn(field, storage)
         self.assertIn("export_vital_values_csv", storage)
 
@@ -90,6 +91,7 @@ class RepositoryStructureTest(unittest.TestCase):
             ("medicalhistory-medikation-card.js", "medicalhistory-medikation-card"),
             ("medicalhistory-vitalwerte-card.js", "medicalhistory-vitalwerte-card"),
             ("medicalhistory-diagramme-card.js", "medicalhistory-diagramme-card"),
+            ("medicalhistory-gewicht-card.js", "medicalhistory-gewicht-card"),
         ):
             content = (INTEGRATION / "www" / card_file).read_text(encoding="utf-8")
             self.assertIn(card_type, content)
@@ -115,10 +117,22 @@ class RepositoryStructureTest(unittest.TestCase):
         diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
             encoding="utf-8"
         )
-        for metric in ("temperature", "pulse", "spo2", "blood_pressure"):
+        for metric in ("temperature", "pulse", "spo2", "blood_sugar", "blood_pressure"):
             self.assertIn(metric, diagrams)
         self.assertIn("parseBloodPressure", diagrams)
-        self.assertIn("lineChart", diagrams)
+        self.assertIn("multiLineChart", diagrams)
+        self.assertIn("data-metric", diagrams)
+        self.assertIn("_selectedMetrics", diagrams)
+
+    def test_gewicht_card_exists(self) -> None:
+        gewicht = (INTEGRATION / "www" / "medicalhistory-gewicht-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("medicalhistory-gewicht-card", gewicht)
+        self.assertIn("weightChart", gewicht)
+        self.assertIn("entry.weight", gewicht)
+        self.assertNotIn("temperature", gewicht)
+        self.assertNotIn("blood_pressure", gewicht)
 
     def test_vitalwerte_card_has_filters(self) -> None:
         vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
@@ -140,6 +154,8 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("vital_values_export_csv", vitalwerte)
         self.assertIn("downloadCsv", vitalwerte)
         self.assertIn('name="medication"', vitalwerte)
+        self.assertIn('name="blood_sugar"', vitalwerte)
+        self.assertIn('name="weight"', vitalwerte)
 
     def test_diagrams_card_excludes_medication(self) -> None:
         diagrams = (INTEGRATION / "www" / "medicalhistory-diagramme-card.js").read_text(
@@ -147,6 +163,8 @@ class RepositoryStructureTest(unittest.TestCase):
         )
         self.assertNotIn('"medication"', diagrams)
         self.assertNotIn("entry.medication", diagrams)
+        self.assertNotIn('key: "weight"', diagrams)
+        self.assertNotIn("entry.weight", diagrams)
 
 
 if __name__ == "__main__":
