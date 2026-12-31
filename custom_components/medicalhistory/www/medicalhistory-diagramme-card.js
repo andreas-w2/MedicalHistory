@@ -1,0 +1,329 @@
+import {
+  cardStyles,
+  escapeHtml,
+  applyCardConfig,
+  cardGridOptions,
+  loadPersons,
+  loadVitalValues,
+  errorMessage,
+  t,
+  personDisplayLabel,
+  visiblePersons,
+} from "./medicalhistory-common.js";
+
+const palette = ["#03a9f4", "#4caf50", "#ff9800", "#9c27b0", "#e91e63"];
+
+const diagramStyles = `
+  .medicalhistory-chart { display: block; width: 100%; height: auto; min-height: 240px; margin-bottom: 16px; }
+  .medicalhistory-chart text { fill: var(--primary-text-color, #212121); font-size: 12px; }
+  .medicalhistory-chart .medicalhistory-grid { stroke: var(--divider-color, #e0e0e0); stroke-width: 1; }
+  .medicalhistory-chart .medicalhistory-axis { stroke: var(--divider-color, #bdbdbd); stroke-width: 1; }
+  .medicalhistory-chart-title { margin: 12px 0 4px; font-size: 15px; font-weight: 500; }
+  .medicalhistory-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; font-size: 13px; }
+  .medicalhistory-legend-item { display: flex; align-items: center; gap: 6px; }
+  .medicalhistory-legend-color { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+`;
+
+const chartMetrics = [
+  { key: "temperature", labelKey: "chart_temperature", unit: "°C" },
+  { key: "pulse", labelKey: "chart_pulse", unit: "" },
+  { key: "spo2", labelKey: "chart_spo2", unit: "%" },
+];
+
+function parseBloodPressure(value) {
+  if (typeof value !== "string") return null;
+  const match = value.match(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/);
+  if (!match) return null;
+  return { systolic: Number(match[1].replace(",", ".")), diastolic: Number(match[2].replace(",", ".")) };
+}
+
+function emptyChart(hass) {
+  return `<div class="medicalhistory-empty">${escapeHtml(t(hass, "no_chart_data"))}</div>`;
+}
+
+function valueRange(values) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const padding = (max - min || 1) * 0.1;
+  return { min: min - padding, max: max + padding, range: max - min + padding * 2 || 1 };
+}
+
+function lineChart(hass, series, label, unit) {
+  const allPoints = series.flatMap((s) => s.points);
+  if (allPoints.length === 0) return emptyChart(hass);
+  const width = 800;
+  const height = 300;
+  const left = 60;
+  const right = 20;
+  const top = 20;
+  const bottom = 60;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const allValues = allPoints.map((p) => p.value);
+  const { min, max, range } = valueRange(allValues);
+  const dates = [...new Set(allPoints.map((p) => p.date))].sort();
+  const xFor = (date) => {
+    const index = dates.indexOf(date);
+    return dates.length <= 1 ? left + plotWidth / 2 : left + (index / (dates.length - 1)) * plotWidth;
+  };
+  const yFor = (value) => top + ((max - value) / range) * plotHeight;
+  const gridLines = [];
+  for (let i = 0; i <= 4; i++) {
+    const value = min + (range / 4) * i;
+    const y = yFor(value);
+    gridLines.push(`<line class="medicalhistory-grid" x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" />`);
+    gridLines.push(`<text x="${left - 8}" y="${y + 4}" text-anchor="end">${value.toFixed(1)}</text>`);
+  }
+  const dateLabels = dates
+    .map((date, index) => {
+      if (dates.length > 8 && index % Math.ceil(dates.length / 8) !== 0 && index !== dates.length - 1) return "";
+      const x = xFor(date);
+      return `<text x="${x}" y="${height - bottom + 20}" text-anchor="middle" transform="rotate(-30 ${x} ${height - bottom + 20})">${escapeHtml(date)}</text>`;
+    })
+    .join("");
+  const lines = series
+    .map((s, index) => {
+      const color = palette[index % palette.length];
+      const sorted = [...s.points].sort((a, b) => a.date.localeCompare(b.date));
+      const path = sorted
+        .map((p, i) => `${i === 0 ? "M" : "L"} ${xFor(p.date)} ${yFor(p.value)}`)
+        .join(" ");
+      const dots = sorted
+        .map(
+          (p) => `<circle cx="${xFor(p.date)}" cy="${yFor(p.value)}" r="4" fill="${color}">
+            <title>${escapeHtml(s.name)}: ${p.value}${unit} (${escapeHtml(p.date)})</title>
+          </circle>`
+        )
+        .join("");
+      return `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" />${dots}`;
+    })
+    .join("");
+  const legend = series
+    .map((s, index) => {
+      const color = palette[index % palette.length];
+      return `<span class="medicalhistory-legend-item"><span class="medicalhistory-legend-color" style="background:${color}"></span>${escapeHtml(s.name)}</span>`;
+    })
+    .join("");
+  return `
+    <svg class="medicalhistory-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(label)}">
+      ${gridLines.join("")}
+      <line class="medicalhistory-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" />
+      <line class="medicalhistory-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" />
+      ${dateLabels}
+      ${lines}
+    </svg>
+    <div class="medicalhistory-legend">${legend}</div>`;
+}
+
+class MedicalHistoryDiagrammeCard extends HTMLElement {
+  constructor() {
+    super();
+    this._persons = [];
+    this._entries = [];
+    this._filters = {
+      person_id: "",
+      date_from: "",
+      date_to: "",
+      include_archived: false,
+    };
+    this._showArchived = false;
+    this._status = { message: "", error: false };
+    this._onUpdated = this._onUpdated.bind(this);
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  setConfig(config) {
+    this._config = config || {};
+    applyCardConfig(this, this._config);
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._loadStarted) {
+      this._loadStarted = true;
+      this._load();
+    }
+  }
+
+  connectedCallback() {
+    this.style.display = "block";
+    applyCardConfig(this, this._config);
+    window.addEventListener("medicalhistory-updated", this._onUpdated);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("medicalhistory-updated", this._onUpdated);
+  }
+
+  getCardSize() {
+    return 10;
+  }
+
+  getGridOptions() {
+    return cardGridOptions(this._config);
+  }
+
+  _onUpdated(event) {
+    if (event.detail?.source !== this) this._load();
+  }
+
+  async _load() {
+    if (!this._hass) return;
+    try {
+      this._persons = await loadPersons(this._hass, true);
+      this._ensureVisibleFilter();
+      this._entries = await loadVitalValues(this._hass, this._filters);
+      this._render();
+    } catch (error) {
+      this._render();
+      this._showStatus(errorMessage(this._hass, error), true);
+    }
+  }
+
+  _visiblePersons() {
+    return visiblePersons(this._persons, this._showArchived);
+  }
+
+  _ensureVisibleFilter() {
+    if (
+      this._filters.person_id &&
+      !this._visiblePersons().some(
+        (person) => String(person.id) === String(this._filters.person_id)
+      )
+    ) {
+      this._filters.person_id = "";
+    }
+  }
+
+  _personOptions(selected) {
+    const options = [`<option value="" ${!selected ? "selected" : ""}>${escapeHtml(t(this._hass, "all_persons"))}</option>`];
+    options.push(...this._visiblePersons().map((person) => `
+      <option value="${person.id}" ${String(person.id) === String(selected) ? "selected" : ""}>
+        ${escapeHtml(personDisplayLabel(this._hass, person))}
+      </option>`));
+    return options.join("");
+  }
+
+  _buildSeries(metricKey) {
+    const personMap = new Map(this._persons.map((p) => [String(p.id), p]));
+    const grouped = new Map();
+    for (const entry of this._entries) {
+      let value = null;
+      if (metricKey === "blood_pressure_systolic" || metricKey === "blood_pressure_diastolic") {
+        const bp = parseBloodPressure(entry.blood_pressure);
+        if (bp) value = metricKey === "blood_pressure_systolic" ? bp.systolic : bp.diastolic;
+      } else {
+        value = entry[metricKey];
+      }
+      if (value === null || value === undefined || value === "") continue;
+      if (!entry.date) continue;
+      const personId = entry.person_id ? String(entry.person_id) : "none";
+      const person = personMap.get(personId);
+      const name = person ? personDisplayLabel(this._hass, person) : t(this._hass, "no_person");
+      const seriesKey = metricKey.startsWith("blood_pressure")
+        ? `${personId}`
+        : personId;
+      if (!grouped.has(seriesKey)) {
+        grouped.set(seriesKey, { name, points: [] });
+      }
+      grouped.get(seriesKey).points.push({ date: entry.date, value: Number(value) });
+    }
+    return [...grouped.values()];
+  }
+
+  _render() {
+    if (!this._hass) return;
+    const title = this._config?.title || t(this._hass, "diagrams_title");
+    const statusClass = this._status.error
+      ? "medicalhistory-status medicalhistory-status-error"
+      : "medicalhistory-status";
+    const charts = [];
+    for (const metric of chartMetrics) {
+      const series = this._buildSeries(metric.key);
+      charts.push(`
+        <div class="medicalhistory-chart-title">${escapeHtml(t(this._hass, metric.labelKey))}${metric.unit ? ` [${metric.unit}]` : ""}</div>
+        ${lineChart(this._hass, series, t(this._hass, metric.labelKey), metric.unit)}`);
+    }
+    const bpSeries = this._buildSeries("blood_pressure_systolic");
+    const bpDiastolic = this._buildSeries("blood_pressure_diastolic");
+    const combinedBp = [
+      ...bpSeries.map((s) => ({ ...s, name: `${s.name} (systolisch)` })),
+      ...bpDiastolic.map((s) => ({ ...s, name: `${s.name} (diastolisch)` })),
+    ];
+    charts.push(`
+      <div class="medicalhistory-chart-title">${escapeHtml(t(this._hass, "chart_blood_pressure"))}</div>
+      ${lineChart(this._hass, combinedBp, t(this._hass, "chart_blood_pressure"), "")}`);
+    this.innerHTML = `
+      <style>${cardStyles}${diagramStyles}</style>
+      <div class="medicalhistory-card">
+        <div class="medicalhistory-header"><h2>${escapeHtml(title)}</h2></div>
+        <div class="medicalhistory-filters">
+          <div class="medicalhistory-filter">
+            <label for="medicalhistory-filter-person">${escapeHtml(t(this._hass, "filter_person"))}</label>
+            <select id="medicalhistory-filter-person">${this._personOptions(this._filters.person_id)}</select>
+          </div>
+          <div class="medicalhistory-filter">
+            <label for="medicalhistory-filter-date-from">${escapeHtml(t(this._hass, "filter_date_from"))}</label>
+            <input id="medicalhistory-filter-date-from" type="date" value="${escapeHtml(this._filters.date_from)}">
+          </div>
+          <div class="medicalhistory-filter">
+            <label for="medicalhistory-filter-date-to">${escapeHtml(t(this._hass, "filter_date_to"))}</label>
+            <input id="medicalhistory-filter-date-to" type="date" value="${escapeHtml(this._filters.date_to)}">
+          </div>
+          <label class="medicalhistory-checkbox">
+            <input id="medicalhistory-show-archived" type="checkbox" ${this._showArchived ? "checked" : ""}>
+            ${escapeHtml(t(this._hass, "show_archived"))}
+          </label>
+        </div>
+        ${charts.join("")}
+        <div class="${statusClass}" role="status">${escapeHtml(this._status.message)}</div>
+      </div>`;
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    this.querySelector("#medicalhistory-filter-person")?.addEventListener("change", (event) => {
+      this._filters.person_id = event.target.value ? Number(event.target.value) : "";
+      this._load();
+    });
+    this.querySelector("#medicalhistory-filter-date-from")?.addEventListener("change", (event) => {
+      this._filters.date_from = event.target.value;
+      this._load();
+    });
+    this.querySelector("#medicalhistory-filter-date-to")?.addEventListener("change", (event) => {
+      this._filters.date_to = event.target.value;
+      this._load();
+    });
+    this.querySelector("#medicalhistory-show-archived")?.addEventListener("change", (event) => {
+      this._showArchived = event.target.checked;
+      this._filters.include_archived = this._showArchived;
+      this._ensureVisibleFilter();
+      this._load();
+    });
+  }
+
+  _showStatus(message, error = false) {
+    this._status = { message, error };
+    const element = this.querySelector(".medicalhistory-status");
+    if (element) {
+      element.textContent = message;
+      element.className = error
+        ? "medicalhistory-status medicalhistory-status-error"
+        : "medicalhistory-status";
+    }
+  }
+}
+
+customElements.define(
+  "medicalhistory-diagramme-card",
+  MedicalHistoryDiagrammeCard
+);
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: "medicalhistory-diagramme-card",
+  name: "MedicalHistory: Vitalwerte-Diagramme",
+  description: "Diagramme für Temperatur, Puls, SpO2 und Blutdruck",
+});

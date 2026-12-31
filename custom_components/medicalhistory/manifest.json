@@ -1,0 +1,18 @@
+{
+  "domain": "medicalhistory",
+  "name": "MedicalHistory",
+  "codeowners": [
+    "andreas-w2"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/andreas-w2/MedicalHistory",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/andreas-w2/MedicalHistory/issues",
+  "version": "1.0.0"
+}

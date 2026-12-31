@@ -1,0 +1,8 @@
+{
+  "title": "MedicalHistory",
+  "config": {
+    "abort": {
+      "single_instance_allowed": "MedicalHistory is already configured on this Home Assistant instance."
+    }
+  }
+}
