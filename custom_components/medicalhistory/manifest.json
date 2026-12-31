@@ -14,5 +14,5 @@
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/andreas-w2/MedicalHistory/issues",
-  "version": "1.2.1"
+  "version": "1.3.0"
 }

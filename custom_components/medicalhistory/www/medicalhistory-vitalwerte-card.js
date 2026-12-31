@@ -5,6 +5,13 @@ import {
   cardGridOptions,
   displayValue,
   formatDateTime,
+  formatTemperature,
+  formatPulse,
+  formatSpo2,
+  formatBloodSugar,
+  formatWeight,
+  formatBloodPressure,
+  personThumbnail,
   loadPersons,
   loadVitalValues,
   errorMessage,
@@ -304,15 +311,15 @@ class MedicalHistoryVitalwerteCard extends HTMLElement {
       .map(
         (entry) => `
       <tr>
-        <td>${escapeHtml(displayValue(entry.person_label))}</td>
+        <td>${personThumbnail(this._persons, entry.person_id)}${escapeHtml(displayValue(entry.person_label))}</td>
         <td>${escapeHtml(formatDateTime(entry.date))}</td>
-        <td>${escapeHtml(displayValue(entry.temperature))}</td>
-        <td>${escapeHtml(displayValue(entry.pulse))}</td>
-        <td>${escapeHtml(displayValue(entry.spo2))}</td>
-        <td>${escapeHtml(displayValue(entry.blood_sugar))}</td>
-        <td>${escapeHtml(displayValue(entry.weight))}</td>
+        <td>${escapeHtml(formatTemperature(entry.temperature))}</td>
+        <td>${escapeHtml(formatPulse(entry.pulse))}</td>
+        <td>${escapeHtml(formatSpo2(entry.spo2))}</td>
+        <td>${escapeHtml(formatBloodSugar(entry.blood_sugar))}</td>
+        <td>${escapeHtml(formatWeight(entry.weight))}</td>
         <td>${escapeHtml(displayValue(entry.medication))}</td>
-        <td>${escapeHtml(displayValue(entry.blood_pressure))}</td>
+        <td>${escapeHtml(formatBloodPressure(entry.blood_pressure))}</td>
         <td>${escapeHtml(displayValue(entry.general_condition))}</td>
         <td>${escapeHtml(displayValue(entry.memo))}</td>
         <td class="medicalhistory-row-actions">
