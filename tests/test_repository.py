@@ -16,7 +16,7 @@ class RepositoryStructureTest(unittest.TestCase):
         manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(hacs["name"], "MedicalHistory")
         self.assertEqual(manifest["domain"], "medicalhistory")
-        self.assertEqual(manifest["version"], "1.2.0")
+        self.assertEqual(manifest["version"], "1.3.0")
         self.assertTrue(manifest["codeowners"])
         self.assertTrue(
             {"frontend", "http", "websocket_api"}.issubset(manifest["dependencies"])
@@ -143,6 +143,54 @@ class RepositoryStructureTest(unittest.TestCase):
         self.assertIn("filter_date_to", vitalwerte)
         self.assertIn("date_from", vitalwerte)
         self.assertIn("date_to", vitalwerte)
+
+    def test_common_js_formatting_functions(self) -> None:
+        common = (INTEGRATION / "www" / "medicalhistory-common.js").read_text(
+            encoding="utf-8"
+        )
+        for func in (
+            "formatNumber",
+            "formatTemperature",
+            "formatPulse",
+            "formatSpo2",
+            "formatBloodSugar",
+            "formatWeight",
+            "formatBloodPressure",
+            "personThumbnail",
+        ):
+            self.assertIn(f"export function {func}", common)
+        self.assertIn("medicalhistory-person-thumb", common)
+
+    def test_vitalwerte_card_uses_formatters(self) -> None:
+        vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(
+            encoding="utf-8"
+        )
+        for func in (
+            "formatTemperature",
+            "formatPulse",
+            "formatSpo2",
+            "formatBloodSugar",
+            "formatWeight",
+            "formatBloodPressure",
+            "personThumbnail",
+        ):
+            self.assertIn(func, vitalwerte)
+
+    def test_medikation_card_uses_thumbnail(self) -> None:
+        medikation = (INTEGRATION / "www" / "medicalhistory-medikation-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("personThumbnail", medikation)
+
+    def test_persons_card_uses_editing_id_pattern(self) -> None:
+        persons = (INTEGRATION / "www" / "medicalhistory-persons-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("_editingId", persons)
+        self.assertIn("this._editingId = selected ? selected.id : null", persons)
+        self.assertIn("const editingId = this._editingId", persons)
+        self.assertIn("editingId ? \"medicalhistory/person_update\"", persons)
+        self.assertIn("person_id: editingId", persons)
 
     def test_vitalwerte_card_has_datetime_and_export(self) -> None:
         vitalwerte = (INTEGRATION / "www" / "medicalhistory-vitalwerte-card.js").read_text(

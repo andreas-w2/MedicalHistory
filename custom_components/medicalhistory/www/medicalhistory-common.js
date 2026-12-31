@@ -232,6 +232,58 @@ export function numberValue(value) {
   return Number(value);
 }
 
+export function formatNumber(value, maxDecimals = null, asInteger = false) {
+  if (value === null || value === undefined || value === "") return "";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  if (asInteger) return String(Math.round(num));
+  if (maxDecimals !== null) {
+    return String(Number(num.toFixed(maxDecimals)));
+  }
+  return String(num);
+}
+
+export function formatTemperature(value) {
+  return formatNumber(value, 1);
+}
+
+export function formatPulse(value) {
+  return formatNumber(value, null, true);
+}
+
+export function formatSpo2(value) {
+  return formatNumber(value, null, true);
+}
+
+export function formatBloodSugar(value) {
+  return formatNumber(value, 2);
+}
+
+export function formatWeight(value) {
+  return formatNumber(value, 2);
+}
+
+export function formatBloodPressure(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const str = String(value).replace(/\s/g, "");
+  const match = str.match(/^(\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?)$/);
+  if (match) {
+    const sys = Math.round(Number(match[1].replace(",", ".")));
+    const dia = Math.round(Number(match[2].replace(",", ".")));
+    return `${sys}/${dia}`;
+  }
+  return str.slice(0, 7);
+}
+
+export function personThumbnail(persons, personId) {
+  if (personId === null || personId === undefined) return "";
+  const person = persons.find((p) => String(p.id) === String(personId));
+  if (!person || !person.image) return "";
+  const src = safeImageSource(person.image);
+  if (!src) return "";
+  return `<img src="${escapeHtml(src)}" class="medicalhistory-person-thumb" alt="">`;
+}
+
 export function today() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -339,5 +391,6 @@ export const cardStyles = `
   .medicalhistory-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--primary-color, #03a9f4); cursor: pointer; }
   .medicalhistory-icon-button:hover { background: var(--secondary-background-color, #eee); }
   .medicalhistory-delete-entry { color: var(--error-color, #b00020); }
+  .medicalhistory-person-thumb { display: inline-block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; margin-right: 6px; vertical-align: middle; }
   @media (max-width: 600px) { .medicalhistory-form { grid-template-columns: 1fr; } }
 `;

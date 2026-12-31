@@ -5,6 +5,7 @@ import {
   cardGridOptions,
   displayValue,
   inputValue,
+  personThumbnail,
   loadPersons,
   loadMedication,
   errorMessage,
@@ -251,7 +252,7 @@ class MedicalHistoryMedikationCard extends HTMLElement {
       .map(
         (entry) => `
       <tr>
-        <td>${escapeHtml(displayValue(entry.person_label))}</td>
+        <td>${personThumbnail(this._persons, entry.person_id)}${escapeHtml(displayValue(entry.person_label))}</td>
         <td>${escapeHtml(displayValue(entry.medication))}</td>
         <td>${escapeHtml(displayValue(entry.dosage))}</td>
         <td>${escapeHtml(displayValue(entry.cycle))}</td>

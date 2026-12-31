@@ -29,6 +29,7 @@ class MedicalHistoryPersonsCard extends HTMLElement {
     super();
     this._persons = [];
     this._selectedId = "new";
+    this._editingId = null;
     this._selectionInitialized = false;
     this._showArchived = false;
     this._status = { message: "", error: false };
@@ -110,6 +111,7 @@ class MedicalHistoryPersonsCard extends HTMLElement {
   _render() {
     if (!this._hass) return;
     const selected = this._selectedPerson();
+    this._editingId = selected ? selected.id : null;
     const values = selected || {};
     const options = [
       `<option value="new" ${this._selectedId === "new" ? "selected" : ""}>${escapeHtml(t(this._hass, "new_person"))}</option>`,
@@ -242,15 +244,16 @@ class MedicalHistoryPersonsCard extends HTMLElement {
   }
 
   async _save() {
-    const selected = this._selectedPerson();
+    const editingId = this._editingId;
     const payload = this._formData();
-    if (selected) payload.person_id = selected.id;
     try {
       const saved = await this._hass.callWS({
-        type: selected ? "medicalhistory/person_update" : "medicalhistory/person_create",
+        type: editingId ? "medicalhistory/person_update" : "medicalhistory/person_create",
+        ...(editingId ? { person_id: editingId } : {}),
         ...payload,
       });
       this._selectedId = String(saved.id);
+      this._editingId = saved.id;
       this._selectionInitialized = true;
       this._showStatus(t(this._hass, "saved"));
       notifyUpdated(this);
@@ -278,6 +281,7 @@ class MedicalHistoryPersonsCard extends HTMLElement {
         delete_records: deleteRecords,
       });
       this._selectedId = "new";
+      this._editingId = null;
       const statusKey = result.action === "archived"
         ? "archived_person"
         : result.action === "deleted_with_records"
